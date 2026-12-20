@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Neon Dodge</title>
+<style>
+  *{box-sizing:border-box} body{margin:0;min-height:100vh;display:grid;place-items:center;background:radial-gradient(circle at top,#20265a,#090b18 65%);font-family:system-ui,Arial;color:#fff}
+  .wrap{width:min(94vw,560px);text-align:center} h1{margin:8px 0 4px;font-size:clamp(28px,6vw,42px);letter-spacing:2px;color:#7df9ff;text-shadow:0 0 18px #00d9ff}
+  p{margin:4px 0 12px;color:#c7d0f2;font-size:14px}.hud{display:flex;justify-content:space-between;gap:10px;margin:10px 0;font-weight:700}.pill{background:#171d3b;border:1px solid #343e78;border-radius:12px;padding:8px 14px;flex:1}
+  canvas{display:block;width:100%;height:auto;background:#080d22;border:2px solid #5262c9;border-radius:18px;box-shadow:0 0 28px #3d4bba66;touch-action:none}
+  .controls{display:flex;justify-content:center;gap:12px;margin-top:12px}.controls button,.overlay button{border:0;border-radius:12px;padding:11px 22px;font-weight:800;color:#08101e;background:#7df9ff;cursor:pointer;box-shadow:0 4px 0 #2697a6}.controls button:active,.overlay button:active{transform:translateY(3px);box-shadow:0 1px 0 #2697a6}
+  .hint{font-size:12px;color:#9ba8d9;margin-top:12px}.stage{position:relative}.overlay{position:absolute;inset:0;display:grid;place-items:center;background:#050817b8;border-radius:18px;padding:20px}.overlay[hidden]{display:none!important}.panel{max-width:320px;background:#151b39;border:1px solid #5364c8;border-radius:18px;padding:22px;box-shadow:0 0 30px #5669ff55}.panel h2{margin:0 0 8px;color:#7df9ff}.panel p{line-height:1.5}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>NEON DODGE</h1><p>Falling blocks se bacho. Jitni der survive karoge, utna high score!</p>
+  <div class="hud"><div class="pill">SCORE: <span id="score">0</span></div><div class="pill">BEST: <span id="best">0</span></div><div class="pill">LEVEL: <span id="level">1</span></div></div>
+  <div class="stage">
+    <canvas id="game" width="520" height="620" aria-label="Neon Dodge game"></canvas>
+    <div class="overlay" id="overlay"><div class="panel"><h2 id="headline">Ready?</h2><p id="message">Arrow keys / A-D se move karo. Falling blocks se bacho aur apna best score banao!</p><button id="start">START GAME</button></div></div>
+  </div>
+  <div class="controls"><button id="left">◀ LEFT</button><button id="right">RIGHT ▶</button></div>
+  <div class="hint">Keyboard: ← → or A / D · Mobile: buttons ya canvas par drag karo</div>
+</div>
+<script>
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
+const scoreEl=document.getElementById('score'),bestEl=document.getElementById('best'),levelEl=document.getElementById('level');
+const overlay=document.getElementById('overlay'),headline=document.getElementById('headline'),message=document.getElementById('message'),startBtn=document.getElementById('start');
+let player,blocks,score,best=Number(localStorage.getItem('neonDodgeBest')||0),running=false,last=0,spawn=0,speed=190,keys={},moveDir=0,raf;
+bestEl.textContent=best;
+function reset(){player={x:244,y:548,w:32,h:32};blocks=[];score=0;spawn=0;speed=190;scoreEl.textContent='0';levelEl.textContent='1'}
+function start(){cancelAnimationFrame(raf);reset();running=true;overlay.hidden=true;last=performance.now();raf=requestAnimationFrame(loop)}
+function end(){running=false;cancelAnimationFrame(raf);if(score>best){best=score;localStorage.setItem('neonDodgeBest',best);bestEl.textContent=best}headline.textContent='GAME OVER!';message.textContent=`Tumhara score: ${score}. Ek aur try karke naya record banao!`;startBtn.textContent='PLAY AGAIN';overlay.hidden=false}
+function roundedRect(x,y,w,h,r,color){ctx.fillStyle=color;ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill()}
+function draw(){ctx.clearRect(0,0,520,620);ctx.fillStyle='#101735';for(let y=20;y<620;y+=40)for(let x=20;x<520;x+=40){ctx.fillStyle='#26315b';ctx.fillRect(x,y,2,2)}
+  // player glow
+  ctx.shadowBlur=22;ctx.shadowColor='#64faff';roundedRect(player.x,player.y,player.w,player.h,9,'#71f5ff');ctx.shadowBlur=0;roundedRect(player.x+8,player.y+7,16,6,3,'#fff');
+  blocks.forEach(b=>{ctx.shadowBlur=14;ctx.shadowColor=b.color;roundedRect(b.x,b.y,b.w,b.h,7,b.color);ctx.shadowBlur=0});
+}
+function loop(now){if(!running)return;const dt=Math.min((now-last)/1000,.035);last=now;
+  let dir=(keys.ArrowRight||keys.d||keys.D?1:0)-(keys.ArrowLeft||keys.a||keys.A?1:0);if(moveDir)dir=moveDir;
+  player.x=Math.max(0,Math.min(520-player.w,player.x+dir*360*dt));
+  spawn+=dt*1000;const interval=Math.max(330,850-score*2);if(spawn>interval){spawn=0;const w=26+Math.random()*42;blocks.push({x:Math.random()*(520-w),y:-45,w,h:24+Math.random()*28,color:['#ff4d8d','#ffb84d','#a78bfa','#70ff9b'][Math.floor(Math.random()*4)]})}
+  speed=190+Math.min(score*2.2,260);blocks.forEach(b=>b.y+=speed*dt);blocks=blocks.filter(b=>b.y<650);
+  for(const b of blocks){if(player.x<b.x+b.w&&player.x+player.w>b.x&&player.y<b.y+b.h&&player.y+player.h>b.y){end();return}}
+  score+=Math.floor(dt*10);scoreEl.textContent=score;levelEl.textContent=1+Math.floor(score/150);draw();raf=requestAnimationFrame(loop)
+}
+window.addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();keys[e.key]=true;if(!running&&e.key==='Enter')start()});window.addEventListener('keyup',e=>keys[e.key]=false);
+function hold(button,dir){button.addEventListener('pointerdown',e=>{e.preventDefault();moveDir=dir});['pointerup','pointerleave','pointercancel'].forEach(ev=>button.addEventListener(ev,()=>moveDir=0))}
+hold(document.getElementById('left'),-1);hold(document.getElementById('right'),1);
+let dragging=false;canvas.addEventListener('pointerdown',e=>{dragging=true;canvas.setPointerCapture(e.pointerId);movePlayerTo(e)});canvas.addEventListener('pointermove',e=>{if(dragging)movePlayerTo(e)});canvas.addEventListener('pointerup',()=>dragging=false);canvas.addEventListener('pointercancel',()=>dragging=false);
+function movePlayerTo(e){const r=canvas.getBoundingClientRect(),x=(e.clientX-r.left)*520/r.width;player.x=Math.max(0,Math.min(488,x-16))}
+startBtn.addEventListener('click',start);reset();draw();
+</script>
+</body>
+</html>
